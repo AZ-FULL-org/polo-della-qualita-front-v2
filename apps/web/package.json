@@ -8,12 +8,15 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "postbuild": "node scripts/clean-standalone-env.mjs"
+    "postbuild": "node scripts/clean-standalone-env.mjs",
+    "test": "node --test keycloak-discovery.spec.mjs"
   },
   "dependencies": {
     "framer-motion": "12.38.0",
+    "jose": "5.10.0",
     "mongodb": "6.22.0",
     "next": "16.5.3",
+    "next-auth": "5.0.0-beta.32",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },

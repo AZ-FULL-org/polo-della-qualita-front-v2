@@ -1,0 +1,80 @@
+--- a/apps/polo-della-qualita/frontend/configmap.yaml
++++ b/apps/polo-della-qualita/frontend/configmap.yaml
+@@ -14,6 +14,13 @@
+     "MONGODB_DATABASE": "polo_della_qualita",
+     "NEXT_TELEMETRY_DISABLED": "1",
+     "NODE_ENV": "production",
+-    "PORT": "3000"
++    "PORT": "3000",
++    "AUTH_ENABLED": "true",
++    "AUTH_DIAGNOSTICS_ENABLED": "true",
++    "KEYCLOAK_ISSUER": "http://localhost:18081/realms/polo",
++    "KEYCLOAK_DISCOVERY_URL": "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/polo/.well-known/openid-configuration",
++    "KEYCLOAK_ALLOW_INSECURE_HTTP": "true",
++    "AUTH_URL": "http://localhost:18080",
++    "KEYCLOAK_CLIENT_ID": "polo-web"
+   }
+ }
+--- a/apps/polo-della-qualita/frontend/deployment.yaml
++++ b/apps/polo-della-qualita/frontend/deployment.yaml
+@@ -60,6 +60,24 @@
+               {
+                 "name": "API_BE_INTERNAL_URL",
+                 "value": "http://polo-api-be"
++              },
++              {
++                "name": "AUTH_SECRET",
++                "valueFrom": {
++                  "secretKeyRef": {
++                    "name": "polo-sito-frontend",
++                    "key": "AUTH_SECRET"
++                  }
++                }
++              },
++              {
++                "name": "KEYCLOAK_CLIENT_SECRET",
++                "valueFrom": {
++                  "secretKeyRef": {
++                    "name": "polo-sito-frontend",
++                    "key": "KEYCLOAK_CLIENT_SECRET"
++                  }
++                }
+               }
+             ],
+             "envFrom": [
+--- /dev/null
++++ b/apps/polo-della-qualita/frontend/api-configmap.yaml
+@@ -0,0 +1,12 @@
++apiVersion: v1
++kind: ConfigMap
++metadata:
++  name: polo-api-be
++  namespace: polo-sito-frontend
++data:
++  AUTH_ENABLED: "true"
++  AUTH_DIAGNOSTICS_ENABLED: "true"
++  KEYCLOAK_ISSUER: "http://localhost:18081/realms/polo"
++  KEYCLOAK_DISCOVERY_URL: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/polo/.well-known/openid-configuration"
++  KEYCLOAK_ALLOW_INSECURE_HTTP: "true"
++  KEYCLOAK_AUDIENCE: "polo-api"
+--- a/apps/polo-della-qualita/frontend/api-deployment.yaml
++++ b/apps/polo-della-qualita/frontend/api-deployment.yaml
+@@ -31,6 +31,9 @@
+           ports:
+             - name: http
+               containerPort: 3001
++          envFrom:
++            - configMapRef:
++                name: polo-api-be
+           env:
+             - name: PORT
+               value: "3001"
+--- a/apps/polo-della-qualita/frontend/kustomization.yaml
++++ b/apps/polo-della-qualita/frontend/kustomization.yaml
+@@ -12,5 +12,6 @@
+   - configmap.yaml
+   - deployment.yaml
+   - service.yaml
++  - api-configmap.yaml
+   - api-deployment.yaml
+   - api-service.yaml
