@@ -24,7 +24,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api-be
-          image: ghcr.io/az-full-dev/polo-della-qualita-api-be:SHA_DA_SOSTITUIRE
+          image: ghcr.io/az-full-org/polo-della-qualita-api-be:SHA_DA_SOSTITUIRE
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

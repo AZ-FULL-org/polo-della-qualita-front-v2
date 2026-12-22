@@ -13,12 +13,13 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - app: web
             image: ghcr.io/az-full-dev/polo-della-qualita-front-v2
           - app: api-be
-            image: ghcr.io/az-full-dev/polo-della-qualita-api-be
+            image: ghcr.io/az-full-org/polo-della-qualita-api-be
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -32,4 +33,5 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           push: true
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           tags: ${{ matrix.image }}:${{ github.sha }}

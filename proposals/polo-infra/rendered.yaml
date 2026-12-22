@@ -115,7 +115,7 @@ spec:
       - env:
         - name: PORT
           value: "3001"
-        image: ghcr.io/az-full-dev/polo-della-qualita-api-be:SHA_DA_SOSTITUIRE
+        image: ghcr.io/az-full-org/polo-della-qualita-api-be:SHA_DA_SOSTITUIRE
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
