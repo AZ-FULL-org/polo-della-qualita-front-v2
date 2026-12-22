@@ -1,16 +1,53 @@
 name: Build and publish containers
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
   packages: write
+
 concurrency:
   group: container-publish-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      api-be: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api-be == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            web:
+              - 'apps/web/**'
+              - '/*.json'
+              - '/*.yaml'
+              - '/*.yml'
+              - '/.npmrc'
+              - '/.dockerignore'
+              - 'apps/api-be/package.json'
+            api-be:
+              - 'apps/api-be/**'
+              - '/*.json'
+              - '/*.yaml'
+              - '/*.yml'
+              - '/.npmrc'
+              - '/.dockerignore'
+              - 'apps/web/package.json'
+
   publish:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.api-be == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -18,8 +55,10 @@ jobs:
         include:
           - app: web
             image: ghcr.io/az-full-org/polo-della-qualita-front-v2
+            changed: ${{ needs.changes.outputs.web }}
           - app: api-be
             image: ghcr.io/az-full-org/polo-della-qualita-api-be
+            changed: ${{ needs.changes.outputs.api-be }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -29,6 +68,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
+        if: matrix.changed == 'true'
         with:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
