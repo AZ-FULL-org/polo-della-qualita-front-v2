@@ -1,0 +1,59 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "**/.env*"
+  ],
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "dist/**",
+        "!.next/standalone/.env",
+        "!.next/standalone/.env.production",
+        "!.next/standalone/apps/web/.env",
+        "!.next/standalone/apps/web/.env.production"
+      ]
+    },
+    "lint": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "typecheck": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "coverage/**"
+      ]
+    }
+  },
+  "globalEnv": [
+    "CRM_LEAD_ENDPOINT",
+    "CRM_LEAD_AUTHORIZATION",
+    "MONGODB_URI",
+    "MONGODB_DATABASE",
+    "MONGODB_CURRICULUM_COLLECTION",
+    "MONGODB_CURRICULUM_RETENTION_DAYS",
+    "PUBLIC_SITE_URL",
+    "API_BE_INTERNAL_URL",
+    "PORT",
+    "HOSTNAME",
+    "NEXT_PUBLIC_*"
+  ]
+}

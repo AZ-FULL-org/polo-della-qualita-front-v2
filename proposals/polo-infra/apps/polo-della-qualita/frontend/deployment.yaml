@@ -1,0 +1,190 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "polo-sito-frontend",
+    "namespace": "polo-sito-frontend",
+    "labels": {
+      "app.kubernetes.io/name": "polo-sito-frontend"
+    }
+  },
+  "spec": {
+    "progressDeadlineSeconds": 600,
+    "replicas": 1,
+    "revisionHistoryLimit": 3,
+    "selector": {
+      "matchLabels": {
+        "app.kubernetes.io/name": "polo-sito-frontend"
+      }
+    },
+    "strategy": {
+      "rollingUpdate": {
+        "maxSurge": "25%",
+        "maxUnavailable": "25%"
+      },
+      "type": "RollingUpdate"
+    },
+    "template": {
+      "metadata": {
+        "annotations": {
+          "kubectl.kubernetes.io/restartedAt": "2026-12-18T18:15:30+01:00"
+        },
+        "labels": {
+          "app.kubernetes.io/name": "polo-sito-frontend"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "containers": [
+          {
+            "env": [
+              {
+                "name": "MONGODB_URI",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "MONGODB_URI",
+                    "name": "polo-sito-frontend"
+                  }
+                }
+              },
+              {
+                "name": "CRM_LEAD_AUTHORIZATION",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "CRM_LEAD_AUTHORIZATION",
+                    "name": "polo-sito-frontend",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "API_BE_INTERNAL_URL",
+                "value": "http://polo-api-be"
+              }
+            ],
+            "envFrom": [
+              {
+                "configMapRef": {
+                  "name": "polo-sito-frontend"
+                }
+              }
+            ],
+            "image": "ghcr.io/az-full-dev/polo-della-qualita-front-v2:SHA_DA_SOSTITUIRE",
+            "imagePullPolicy": "IfNotPresent",
+            "livenessProbe": {
+              "failureThreshold": 3,
+              "httpGet": {
+                "path": "/",
+                "port": "http",
+                "scheme": "HTTP"
+              },
+              "periodSeconds": 20,
+              "successThreshold": 1,
+              "timeoutSeconds": 3
+            },
+            "name": "frontend",
+            "ports": [
+              {
+                "containerPort": 3000,
+                "name": "http",
+                "protocol": "TCP"
+              }
+            ],
+            "readinessProbe": {
+              "failureThreshold": 3,
+              "httpGet": {
+                "path": "/",
+                "port": "http",
+                "scheme": "HTTP"
+              },
+              "periodSeconds": 10,
+              "successThreshold": 1,
+              "timeoutSeconds": 3
+            },
+            "resources": {
+              "limits": {
+                "cpu": "1",
+                "memory": "768Mi"
+              },
+              "requests": {
+                "cpu": "100m",
+                "memory": "256Mi"
+              }
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "readOnlyRootFilesystem": true
+            },
+            "startupProbe": {
+              "failureThreshold": 30,
+              "httpGet": {
+                "path": "/",
+                "port": "http",
+                "scheme": "HTTP"
+              },
+              "periodSeconds": 5,
+              "successThreshold": 1,
+              "timeoutSeconds": 3
+            },
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "File",
+            "volumeMounts": [
+              {
+                "mountPath": "/app/apps/web/.next/cache",
+                "name": "next-cache"
+              },
+              {
+                "mountPath": "/etc/mongodb-ca",
+                "name": "mongodb-ca",
+                "readOnly": true
+              },
+              {
+                "mountPath": "/tmp",
+                "name": "tmp"
+              }
+            ]
+          }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "restartPolicy": "Always",
+        "schedulerName": "default-scheduler",
+        "securityContext": {
+          "fsGroup": 1001,
+          "runAsGroup": 1001,
+          "runAsNonRoot": true,
+          "runAsUser": 1001,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "terminationGracePeriodSeconds": 30,
+        "volumes": [
+          {
+            "emptyDir": {
+              "sizeLimit": "256Mi"
+            },
+            "name": "next-cache"
+          },
+          {
+            "configMap": {
+              "defaultMode": 420,
+              "name": "mongodb-ca"
+            },
+            "name": "mongodb-ca"
+          },
+          {
+            "emptyDir": {
+              "sizeLimit": "128Mi"
+            },
+            "name": "tmp"
+          }
+        ]
+      }
+    }
+  }
+}

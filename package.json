@@ -1,28 +1,18 @@
 {
-  "name": "polo-della-qualita-front-v2",
-  "version": "0.1.0",
+  "name": "azfull",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24.22.1 <25"
   },
-  "dependencies": {
-    "framer-motion": "^12.38.0",
-    "mongodb": "^6.16.0",
-    "next": "^16.5.3",
-    "react": "19.2.4",
-    "react-dom": "19.2.4"
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.2.6",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "turbo": "2.11.17"
   }
 }

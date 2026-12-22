@@ -1,0 +1,330 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels: null
+  name: eso-polo-sito-frontend
+  namespace: polo-sito-frontend
+---
+apiVersion: v1
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIFDjCCAvagAwIBAgIUaK9HCNUInU3xviFKzSChi9YyoUcwDQYJKoZIhvcNAQEN
+    BQAwHzEdMBsGA1UEAxMUVlBTQVpGVUxMIE1vbmdvREIgQ0EwHhcNMjYxMjE4MTM0
+    OTM3WhcNMzExMjE3MTM0OTM3WjAfMR0wGwYDVQQDExRWUFNBWkZVTEwgTW9uZ29E
+    QiBDQTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAMkbAczkLLHvItW1
+    JX1QVtotGIG2O/ff4yySHsM4TGrXoPUPxnu1ooCuDVQSVHgVQfYNTCGsBhqhpuaP
+    MG2kRJQmKbcR267yVb3Wt9yEXk2OraL/xa9W0115Fu5Dve0K1pkBWZ0FAGzZ33x1
+    4eaicHwCOZf1lUgPwOUFZk3Md9nqu/TZ6cncVDkytIj/HAiV99XSJguBX1gBJW1m
+    mOIY8HLXUofpcZYETiFAcz6HT5MaeVYtXph1QIRFaFM5F7NSY49n+8rL1PfIPmnQ
+    JdOsHGOJadRv+EGfE1etaB5G5NiBgsNRgd7LtrKwQ3IaEcs13VaKMbFgf44zRxXI
+    X0nRLn5XO0puEtMNjuWZYsGkySovCrmHUGHteut0xX8/bju3fg0k1vZCML6IwlCn
+    G6MQPKEqdBkp30iSHgA8y9qqyxeduPRxatiP0y5e3Y2mEl7y83pc0fyNyYApcmDZ
+    hHcQsRq/v+VDen+1Hg3RDiMygLOfYkdKgU+UXqMHoy8yJhVw4ZTo+VNHGUFDh3s0
+    n/OMeZUonlG6eGauMvAYyPfAQ+KxRnu1ifP4HXev1ta7bvahSRUoLbV0Yq81lhja
+    0oxGz68OBmzS6QSZD2CeP/6AnkC0tHpe6jzVNwl807qQRKpt1XR6HvXDMr6MeFS3
+    zNvP0gSZt3vGa5Aeh6Am24H6lnHpAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwICpDAP
+    BgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBTsb3vgNCAYwXlD9QRnBrif5gFlWjAN
+    BgkqhkiG9w0BAQ0FAAOCAgEAwZIOeiLY8vb5nvbBExdTf2CZX2MvaOAOIXW3emoJ
+    22zzsF7voM81kH98nE0SDxBoErEoRxQwGke6P2piDN9qUUep1xewAT+oY2/SHMVw
+    O/YticUPKnOgBoaGgpkZI7Y6S9YVzrM6y2GagsPMm5uiPMdcGWCpAAyzyICo5X9j
+    j5L57WAAG0q8kd/fugLgfTZ2Kun8NB5d3u05uLKNBY6gfpJX0sWFuWba3sNZRKM9
+    yrgNRauTpnEc06SS5gu8Zh3gRCH3gpWs/9Y8KTg4AuHaA4bLY2wAeBZ0vvRqu2j/
+    enRgW9BnEtY3WVnKDB/8aatDJGZBfnr7l0RdahAQwg0dRIfsxYfY8RD3Cew2j16p
+    LDFcp6s9NMn1BKM5fMS5lZh85bWtV2nnNGrh1uAQsWK7QtjRxNr83I3XiFlWIgBr
+    FGD90u4Y6ofe2I2V4wGSsKSoVrsYuZytX/Io3YRBvNRncJeT6b93m67Qtg9LJHB5
+    R251/hjH6jZfDPIsNk53so/pR7//mEclZa51xoCjQRgLuklmg/mSk9IG07ftVWec
+    vVfXTJooU4IM2uxupuV1ZqYM18AhuHWKo8ioNYwM9hMjnDSxgnWbd/9qz6G7m/AV
+    lTS2b6InF47zFEp+yhYN4cDbhn9yJJmjlwjJKGrsEbIpk6pRmaAfKbMrM3hjcepM
+    ibk=
+    -----END CERTIFICATE-----
+kind: ConfigMap
+metadata:
+  labels: null
+  name: mongodb-ca
+  namespace: polo-sito-frontend
+---
+apiVersion: v1
+data:
+  CRM_LEAD_ENDPOINT: http://95.110.146.62:8180/ahrweb/servlet/api/gpic_fcrm_wsapi?sp_company=A0001
+  HOSTNAME: 0.0.0.0
+  MONGODB_CURRICULUM_COLLECTION: curricula
+  MONGODB_CURRICULUM_RETENTION_DAYS: "365"
+  MONGODB_DATABASE: polo_della_qualita
+  NEXT_TELEMETRY_DISABLED: "1"
+  NODE_ENV: production
+  PORT: "3000"
+kind: ConfigMap
+metadata:
+  labels: null
+  name: polo-sito-frontend
+  namespace: polo-sito-frontend
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: polo-api-be
+  namespace: polo-sito-frontend
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: http
+  selector:
+    app.kubernetes.io/name: polo-api-be
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/name: polo-sito-frontend
+  name: polo-sito-frontend
+  namespace: polo-sito-frontend
+spec:
+  internalTrafficPolicy: Cluster
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: http
+  selector:
+    app.kubernetes.io/name: polo-sito-frontend
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: polo-api-be
+  namespace: polo-sito-frontend
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: polo-api-be
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: polo-api-be
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - env:
+        - name: PORT
+          value: "3001"
+        image: ghcr.io/az-full-dev/polo-della-qualita-api-be:SHA_DA_SOSTITUIRE
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /api-be/health/live
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 3
+        name: api-be
+        ports:
+        - containerPort: 3001
+          name: http
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /api-be/health/ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 50m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: /api-be/health/live
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+      securityContext:
+        runAsGroup: 1001
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/name: polo-sito-frontend
+  name: polo-sito-frontend
+  namespace: polo-sito-frontend
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: polo-sito-frontend
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: "2026-12-18T18:15:30+01:00"
+      labels:
+        app.kubernetes.io/name: polo-sito-frontend
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - env:
+        - name: MONGODB_URI
+          valueFrom:
+            secretKeyRef:
+              key: MONGODB_URI
+              name: polo-sito-frontend
+        - name: CRM_LEAD_AUTHORIZATION
+          valueFrom:
+            secretKeyRef:
+              key: CRM_LEAD_AUTHORIZATION
+              name: polo-sito-frontend
+              optional: true
+        - name: API_BE_INTERNAL_URL
+          value: http://polo-api-be
+        envFrom:
+        - configMapRef:
+            name: polo-sito-frontend
+        image: ghcr.io/az-full-dev/polo-della-qualita-front-v2:SHA_DA_SOSTITUIRE
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /
+            port: http
+            scheme: HTTP
+          periodSeconds: 20
+          successThreshold: 1
+          timeoutSeconds: 3
+        name: frontend
+        ports:
+        - containerPort: 3000
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /
+            port: http
+            scheme: HTTP
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: "1"
+            memory: 768Mi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: /
+            port: http
+            scheme: HTTP
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 3
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /app/apps/web/.next/cache
+          name: next-cache
+        - mountPath: /etc/mongodb-ca
+          name: mongodb-ca
+          readOnly: true
+        - mountPath: /tmp
+          name: tmp
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroup: 1001
+        runAsGroup: 1001
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - emptyDir:
+          sizeLimit: 256Mi
+        name: next-cache
+      - configMap:
+          defaultMode: 420
+          name: mongodb-ca
+        name: mongodb-ca
+      - emptyDir:
+          sizeLimit: 128Mi
+        name: tmp
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  labels: null
+  name: polo-sito-frontend
+  namespace: polo-sito-frontend
+spec:
+  dataFrom:
+  - extract:
+      key: vpsazfull/applications/polo-sito-frontend/env
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao-polo-sito-frontend
+  target:
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    name: polo-sito-frontend
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  labels: null
+  name: openbao-polo-sito-frontend
+  namespace: polo-sito-frontend
+spec:
+  provider:
+    vault:
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-polo-sito-frontend
+          serviceAccountRef:
+            audiences:
+            - openbao
+            name: eso-polo-sito-frontend
+      caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUZEakNDQXZhZ0F3SUJBZ0lVUTNZdHg2Qjh5czFKVWhiY2M2QkJTYkhaQ3Uwd0RRWUpLb1pJaHZjTkFRRU4KQlFBd0h6RWRNQnNHQTFVRUF4TVVWbEJUUVZwR1ZVeE1JRTl3Wlc1Q1lXOGdRMEV3SGhjTk1qWXhNakU0TVRFegpPREE1V2hjTk16RXhNakUzTVRFek9EQTVXakFmTVIwd0d3WURWUVFERXhSV1VGTkJXa1pWVEV3Z1QzQmxia0poCmJ5QkRRVENDQWlJd0RRWUpLb1pJaHZjTkFRRUJCUUFEZ2dJUEFEQ0NBZ29DZ2dJQkFORGJKcGMwZ2Nuc2VSUFkKakdmVHFENHlXYVptOU5iN2QxcEhKYk9JYnlMZjRxZ2hFOG41SmMxanFJcTIrTERCWG1iMmFVa21vbW5pN2JMNwpVdUdUdS9MaUhpK1FhSTFEZDR3M3BCS1A4dHBHSWdpRkhHLzZKUlIvSUFoV0p6dUVVVmVUTkZTM01lTWNzV0FZClMvYnY3bjhxYktwZnlLTkFnSTZKK2ZVVE5oOWt0VnJESHFJSTQzV3MwTkwxUWw2K2VZb2JPaW1RbzVJWjY2bkEKd3E3cU9BdklQWnhQM3E0NVFpRUZpbXNTRWRnVjFKZTJ4ajZsdk0yVnp6b29jQlBFejBjSi9URDlEc1JCSWlBQQorU085U3pGMUgrelNWd1BnZHZFM2o4THZDd1ZYT0hIaGdOZWlJN1d0QW5FamFVaUYvWm1hOVlNMXp6Q3JoUU9xCkprSEZMcWtzVENraDlBMnFGWTM1K2hZRThhaTNST1hvUElmS2tOamFuemRMV2wyYS9RdG1tNVhHcGk5M1ZsRUwKWS9EVEhzSVh6eUI2T1FYUWljZms2RDFzeFRiVTlQSGRLTEpJTlBzbDZnQXlzN000ZFZDNmlSbDl4b28xcU9jWgpoZFBVNUV6R3ZNcGpDL2huSGRacVpLY2FrbWhoS2NwekFiQmxXditsbyt3Z01VYUVwSkR0RmZTSTdCYjlYaDdSCjltaUd5ckZSdFNOR3ZpRytRMGtPS2szUlc2bTFlSnU3WGtCMWd1RG9uN3FDZHZFREU5NWNIUWk2VDF3TXJVZUYKNkhsUGxFNjJTQVpkUHJjVHQ3OVRTNnQ0cnVYUFg5eUR2V0UrZUl0ZEFtV0ZHQ1dDbVhsbXRJdStESDRJWVAvVgpucnRzRGpmeVZwc29NaXdra0kwZUpSdWNIam41QWdNQkFBR2pRakJBTUE0R0ExVWREd0VCL3dRRUF3SUNwREFQCkJnTlZIUk1CQWY4RUJUQURBUUgvTUIwR0ExVWREZ1FXQkJRTW5NUm9rRXo3OU10MmoxT1BWRTNReURrMUx6QU4KQmdrcWhraUc5dzBCQVEwRkFBT0NBZ0VBZDBwVEZiVCswZ3JJNUtNWWVaWTd2aEV1Q1RrNzQva3Z5TUhwMDk2VgpWYWFMMDFwMDh6K0hQTzB1TXlyQmpIbHFZcUN0eU9HL2h2N1dOejRhVk9za2drT2pEUWsxQ0VYR0tiTUxPTjFYCmpOZHFOYzM1dkMwOGg5K1ZxdzkzOGR3YzVtbkoveXhDMmFWL3gyYlB1c01tb2JxNWY4TXVqbmhpRGtsUVZWVnQKc0txUlR0N2xvVXZDT2lOR2o3VnRDVUhnejNrUnRXT2JVUGVleXdzMEduT2hRQXVMKy8wVmh2YldUcUZaRUQxawp0L1IwTkxnOC8vMUJ3S2hwOWhJcHBWeWllZFV3L3lHVVF5YldkZ3VtQXpqdXlHMEFnWjBnZStWRXlPRzVPekN5CmQ3bHExVzNrV3JsMEJLazNQNzhtU1ZlOGE2cFFLVHFoa0M3ZjR5VzMzYStYVmNndDlFdkpsdXh3enlZWnpSYmsKWUNjRFNvZWllWlZadkEwVUU2bjJSd1R0RTBDVUgyQzdGRExHUFIyMzZTdjYwOEJjQ005ZXUxd0d4WG9lYmNTUQpneGF4Sjh4OFI1dEIyeVBBWWlYelhZZFgweWh2QlFLbGZuZzNXenIzZjk0bE9EOWI5Mm8ya0h6cml0Q1FRMkFJCkV0MjhPQldmSE03VHVsblJLNkM0emYyNHlzVVVhYlRsSGU1Vm5RMDlyWlNmMVBPNjQ5aU5nTG9iQTRmVndZaDEKd1FVQmUxaVBGRzRpUWtQWm95Y3l5NDVjYzZpOWVNYnRGTTlrS2NPSlFCbzFaK0pqUzJheVVjWGRZeTBCb1lpeQptN1ZGUG5Ic0cyNks3dlVjV09ES2k0SkhkYXdHdHRIRjlmKzBCYWd5RHIyUEFkeUFRTURLMWprbmRFcWpNc05NCnB4cz0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=
+      path: kv
+      server: https://openbao.openbao.svc.cluster.local:8200
+      version: v2

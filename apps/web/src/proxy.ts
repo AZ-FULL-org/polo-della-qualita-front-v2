@@ -2,11 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { maintenanceMode } from "@/config/maintenance";
 
 export function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  if (pathname === "/api-be" || pathname.startsWith("/api-be/")) {
+    return NextResponse.next();
+  }
+
   if (!maintenanceMode) {
     return NextResponse.next();
   }
 
-  const { pathname } = request.nextUrl;
 
   // Framework assets are still needed to display the maintenance page.
   if (pathname.startsWith("/_next/") || pathname === "/favicon.ico") {
