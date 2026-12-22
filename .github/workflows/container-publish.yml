@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           - app: web
-            image: ghcr.io/az-full-dev/polo-della-qualita-front-v2
+            image: ghcr.io/az-full-org/polo-della-qualita-front-v2
           - app: api-be
             image: ghcr.io/az-full-org/polo-della-qualita-api-be
     steps:

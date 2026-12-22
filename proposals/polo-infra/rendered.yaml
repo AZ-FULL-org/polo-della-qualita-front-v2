@@ -208,7 +208,7 @@ spec:
         envFrom:
         - configMapRef:
             name: polo-sito-frontend
-        image: ghcr.io/az-full-dev/polo-della-qualita-front-v2:SHA_DA_SOSTITUIRE
+        image: ghcr.io/az-full-org/polo-della-qualita-front-v2:SHA_DA_SOSTITUIRE
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3

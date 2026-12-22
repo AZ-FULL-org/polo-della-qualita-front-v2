@@ -103,7 +103,7 @@
                }
              ],
 -            "image": "ghcr.io/az-full-dev/polo-della-qualita-front-v2:7e77dd7943e707f552dcd7cc0da0e4076a5def8a",
-+            "image": "ghcr.io/az-full-dev/polo-della-qualita-front-v2:SHA_DA_SOSTITUIRE",
++            "image": "ghcr.io/az-full-org/polo-della-qualita-front-v2:SHA_DA_SOSTITUIRE",
              "imagePullPolicy": "IfNotPresent",
              "livenessProbe": {
                "failureThreshold": 3,
