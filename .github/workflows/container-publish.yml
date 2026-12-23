@@ -27,10 +27,10 @@ jobs:
       web: ${{ (github.event_name == 'workflow_dispatch' && (inputs.promote == 'both' || inputs.promote == 'web')) || steps.filter.outputs.web == 'true' }}
       api_be: ${{ (github.event_name == 'workflow_dispatch' && (inputs.promote == 'both' || inputs.promote == 'api-be')) || steps.filter.outputs.api-be == 'true' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4.0.3
         id: filter
         if: github.event_name == 'push'
         with:
@@ -75,16 +75,16 @@ jobs:
             image: ghcr.io/az-full-org/polo-della-qualita-api-be
             changed: ${{ needs.changes.outputs.api_be }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7.0.1
+      - uses: docker/setup-buildx-action@v4.4.1
         if: matrix.changed == 'true'
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4.8.0
         if: matrix.changed == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7.4.0
         if: matrix.changed == 'true'
         with:
           context: .
@@ -103,7 +103,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/create-github-app-token@v3
+      - uses: actions/create-github-app-token@v3.5.0
         id: gitops-token
         with:
           client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
@@ -111,14 +111,14 @@ jobs:
           owner: AZ-FULL-org
           repositories: polo-infra
           permission-contents: write
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           repository: AZ-FULL-org/polo-infra
           ref: main
           token: ${{ steps.gitops-token.outputs.token }}
           fetch-depth: 0
           path: infra
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           path: application
           fetch-depth: 0
