@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
-      api-be: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api-be == 'true' }}
+      api_be: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api-be == 'true' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +30,10 @@ jobs:
           filters: |
             web:
               - 'apps/web/**'
+              - 'packages/**'
+              - 'pnpm-workspace.yaml'
+              - 'pnpm-lock.yaml'
+              - 'turbo.json'
               - '/*.json'
               - '/*.yaml'
               - '/*.yml'
@@ -38,6 +42,10 @@ jobs:
               - 'apps/api-be/package.json'
             api-be:
               - 'apps/api-be/**'
+              - 'packages/**'
+              - 'pnpm-workspace.yaml'
+              - 'pnpm-lock.yaml'
+              - 'turbo.json'
               - '/*.json'
               - '/*.yaml'
               - '/*.yml'
@@ -47,7 +55,7 @@ jobs:
 
   publish:
     needs: changes
-    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.api-be == 'true'
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.api_be == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -58,11 +66,13 @@ jobs:
             changed: ${{ needs.changes.outputs.web }}
           - app: api-be
             image: ghcr.io/az-full-org/polo-della-qualita-api-be
-            changed: ${{ needs.changes.outputs.api-be }}
+            changed: ${{ needs.changes.outputs.api_be }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+        if: matrix.changed == 'true'
       - uses: docker/login-action@v3
+        if: matrix.changed == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -75,3 +85,75 @@ jobs:
           push: true
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           tags: ${{ matrix.image }}:${{ github.sha }}
+
+  promote:
+    needs: [changes, publish]
+    if: always() && needs.changes.result == 'success' && (needs.publish.result == 'success' || (needs.publish.result == 'skipped' && needs.changes.outputs.web != 'true' && needs.changes.outputs.api_be != 'true')) && (needs.changes.outputs.web == 'true' || needs.changes.outputs.api_be == 'true')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gitops-promotion-main
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: gitops-token
+        with:
+          client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: AZ-FULL-org
+          repositories: polo-infra
+          permission-contents: write
+      - uses: actions/checkout@v4
+        with:
+          repository: AZ-FULL-org/polo-infra
+          ref: main
+          token: ${{ steps.gitops-token.outputs.token }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: application
+          fetch-depth: 1
+      - uses: mikefarah/yq@v4
+        with:
+          cmd: yq --version
+      - name: Update published images and validate manifests
+        env:
+          UPDATE_WEB: ${{ needs.changes.outputs.web }}
+          UPDATE_API: ${{ needs.changes.outputs.api-be }}
+          IMAGE_TAG: ${{ github.sha }}
+          APP_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          update_image() {
+            local file="$1" deployment="$2" container="$3" repository="$4"
+            yq -e ".kind == \"Deployment\" and .metadata.name == \"$deployment\" and ([.spec.template.spec.containers[] | select(.name == \"$container\")] | length == 1)" "$file" >/dev/null
+            local old
+            old=$(yq -r ".spec.template.spec.containers[] | select(.name == \"$container\") | .image" "$file")
+            [[ "$old" == "$repository:"* ]] || { echo "Unexpected image in $file: $old" >&2; exit 1; }
+            local oldtag="${old##*:}"
+            if [[ "$oldtag" =~ ^[0-9a-f]{40}$ ]] && [[ "$oldtag" > "$IMAGE_TAG" ]]; then
+              echo "Refusing stale promotion $IMAGE_TAG; manifest already has newer $oldtag" >&2; exit 1
+            fi
+            yq -i "(.spec.template.spec.containers[] | select(.name == \"$container\") | .image) = \"$repository:$IMAGE_TAG\"" "$file"
+          }
+          [[ "$UPDATE_WEB" != true ]] || update_image apps/polo-della-qualita/frontend/deployment.yaml polo-sito-frontend frontend ghcr.io/az-full-org/polo-della-qualita-front-v2
+          [[ "$UPDATE_API" != true ]] || update_image apps/polo-della-qualita/frontend/api-deployment.yaml polo-api-be api-be ghcr.io/az-full-org/polo-della-qualita-api-be
+          kustomize build apps/polo-della-qualita/frontend >/tmp/rendered.yaml
+          git diff --check
+          changed=$(git diff --name-only | sort)
+          expected=""
+          [[ "$UPDATE_WEB" != true ]] || expected+=$'apps/polo-della-qualita/frontend/deployment.yaml\n'
+          [[ "$UPDATE_API" != true ]] || expected+=$'apps/polo-della-qualita/frontend/api-deployment.yaml\n'
+          [[ "$changed" == "$(printf '%s' "$expected" | sed '/^$/d' | sort)" ]] || { git diff; echo 'Unexpected GitOps diff' >&2; exit 1; }
+          git diff --unified=0 | grep -E '^[+-].*image:' | grep -v '^---\|^+++' | while IFS= read -r line; do [[ "$line" == *"ghcr.io/az-full-org/polo-della-qualita-front-v2:$IMAGE_TAG"* || "$line" == *"ghcr.io/az-full-org/polo-della-qualita-api-be:$IMAGE_TAG"* ]] || exit 1; done
+          if [[ -z "$changed" ]]; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add $changed
+          git commit -m "Promote application ${APP_SHA} (run ${RUN_ID}.${RUN_ATTEMPT})"
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -42,7 +42,7 @@ docker run --rm -p 3000:3000 azfull-web
 docker run --rm -p 3001:3001 azfull-api-be
 ```
 
-Il workflow pubblica su GHCR le immagini `ghcr.io/az-full-org/polo-della-qualita-front-v2` e `ghcr.io/az-full-org/polo-della-qualita-api-be`, taggate con lo SHA del commit. Non aggiorna manifest né `AZ-FULL-org/polo-infra`. Per il futuro GitOps predisporre due Deployment e Service (porte 3000 e 3001), Ingress Traefik con precedenza `/api-be` verso backend senza strip prefix e `/` verso web, probe backend `/api-be/health/live` e `/api-be/health/ready`, segreti runtime e `API_BE_INTERNAL_URL` con DNS del Service backend. L'aggiornamento dei tag in polo-infra richiede automazione separata.
+Il workflow pubblica su GHCR le immagini `ghcr.io/az-full-org/polo-della-qualita-front-v2` e `ghcr.io/az-full-org/polo-della-qualita-api-be`, taggate con lo SHA del commit. Dopo il successo delle build richieste promuove soltanto i tag appena pubblicati nei manifest di `AZ-FULL-org/polo-infra` su `main`, con un commit riferito al commit applicativo e al run. Usa la GitHub App `polo-ci-gitops` tramite `GITOPS_APP_CLIENT_ID` (variable) e `GITOPS_APP_PRIVATE_KEY` (secret); l'App deve avere Contents Read and Write ed essere installata solo su `polo-infra`. Non servono PAT personali né credenziali Kubernetes.
 
 ### Kubernetes e cache
 
