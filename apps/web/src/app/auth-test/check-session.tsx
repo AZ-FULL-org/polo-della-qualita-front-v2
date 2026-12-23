@@ -2,22 +2,56 @@
 
 import { useState } from "react";
 
+type Diagnostic = {
+  session: "authenticated" | "absent";
+  backend: { status: number; body: { subject: string | null; organizations: unknown[]; globalRoles: unknown[] } | null } | null;
+  jwtValid: boolean;
+  subject: string | null;
+  responseTimeMs: number | null;
+  communicationError: string | null;
+};
+
 export function Check() {
-  const [message, setMessage] = useState("");
+  const [result, setResult] = useState<Diagnostic | null>(null);
+  const [nextStatus, setNextStatus] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
   async function check() {
-    setMessage("Verifica in corso...");
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setNextStatus(null);
     try {
       const response = await fetch("/auth-test/check", { cache: "no-store" });
-      if (response.status === 401) return setMessage("Sessione assente o scaduta. Accedi di nuovo.");
-      if (!response.ok) return setMessage("Verifica NestJS fallita (HTTP " + response.status + ").");
-      const { subject } = await response.json();
-      setMessage("Identità verificata da NestJS: " + subject);
-    } catch {
-      setMessage("Servizio non raggiungibile.");
+      setNextStatus(response.status);
+      const data: unknown = await response.json();
+      if (!data || typeof data !== "object") throw new Error("Risposta diagnostica non valida");
+      setResult(data as Diagnostic);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Errore di comunicazione con Next.js");
+    } finally {
+      setLoading(false);
     }
   }
-  return <section>
-    <button className="underline" onClick={check}>Verifica identità e accesso a NestJS</button>
-    <p role="status">{message}</p>
+
+  return <section className="space-y-3">
+    <button className="underline" onClick={check} disabled={loading}>
+      {loading ? "Verifica in corso…" : "Verifica identità e accesso a NestJS"}
+    </button>
+    {nextStatus !== null && <p>HTTP Next.js: <strong>{nextStatus}</strong></p>}
+    {error && <p role="alert">Errore di comunicazione con Next.js: {error}</p>}
+    {result && <div className="space-y-2" role="status" aria-live="polite">
+      <p>Sessione Auth.js: <strong>{result.session === "authenticated" ? "autenticata" : "assente"}</strong></p>
+      <p>HTTP NestJS: <strong>{result.backend?.status ?? "nessuna risposta"}</strong></p>
+      <p>Validazione JWT: <strong>{result.jwtValid ? "valido" : "non valida"}</strong></p>
+      <p>Subject: <strong>{result.subject ?? "non disponibile"}</strong></p>
+      <p>Tempo backend: <strong>{result.responseTimeMs === null ? "non disponibile" : `${result.responseTimeMs} ms`}</strong></p>
+      {result.communicationError && <p>Errore di comunicazione: {result.communicationError}</p>}
+      <details>
+        <summary>Corpo JSON diagnostico NestJS</summary>
+        <pre className="overflow-auto rounded bg-slate-100 p-3 text-sm">{JSON.stringify(result.backend?.body, null, 2)}</pre>
+      </details>
+    </div>}
   </section>;
 }

@@ -24,7 +24,14 @@ pnpm --filter @azfull/web build
 pnpm --filter @azfull/api-be build
 ```
 
-In WebStorm aprire la root, configurare Node 24.22.1 e pnpm 10.33.2 in Settings > Languages & Frameworks > Node.js, quindi creare una configurazione pnpm per lo script root `dev`; le configurazioni singole possono usare gli script `dev` dei rispettivi package.
+### Avvio con WebStorm
+
+1. Aprire in WebStorm la cartella root del monorepo. In **Settings > Languages & Frameworks > Node.js** selezionare Node.js 24.22.1 e configurare pnpm 10.33.2 come package manager.
+2. Nel terminale integrato, dalla root, eseguire `pnpm install --frozen-lockfile`. Preparare `apps/web/.env.local` come indicato sopra. Per il backend, se necessario, copiare `apps/api-be/.env.example` in `apps/api-be/.env` e configurarlo. Lasciare `AUTH_ENABLED=false` se Keycloak non è configurato.
+3. Aprire **Run > Edit Configurations**, aggiungere una configurazione **npm** e scegliere il `package.json` nella root del monorepo. Selezionare `run` come comando e `dev` come script, usando pnpm come package manager. Salvare la configurazione, ad esempio con il nome `Monorepo dev`.
+4. Avviare `Monorepo dev` con **Run**. Turborepo avvia contemporaneamente Next.js e NestJS nella stessa finestra Run. Aprire http://localhost:3000 e verificare http://localhost:3001/api-be/health/live. Fermare entrambe le app con **Stop** nella finestra Run.
+
+Per avviare o fermare le app separatamente, creare due configurazioni npm analoghe scegliendo rispettivamente `apps/web/package.json` e `apps/api-be/package.json`, entrambe con lo script `dev`. In alternativa è possibile aggiungerle a una configurazione **Compound**. Non avviare contemporaneamente la configurazione root e quelle separate, perché userebbero le stesse porte.
 
 ## Container e GitOps
 
