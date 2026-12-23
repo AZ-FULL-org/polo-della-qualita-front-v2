@@ -117,11 +117,14 @@ jobs:
           ref: main
           token: ${{ steps.gitops-token.outputs.token }}
           fetch-depth: 0
+          path: infra
       - uses: actions/checkout@v4
         with:
           path: application
           fetch-depth: 0
+          persist-credentials: false
       - name: Update published images and validate manifests
+        working-directory: infra
         env:
           UPDATE_WEB: ${{ needs.changes.outputs.web }}
           UPDATE_API: ${{ needs.changes.outputs.api-be }}
