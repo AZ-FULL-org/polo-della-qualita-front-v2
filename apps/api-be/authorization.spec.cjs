@@ -16,6 +16,7 @@ function check(principal, metadata = {}, organizationId) {
 
 const multiOrg = {
   sub: 'user-1',
+  resource_access: { 'polo-api': { roles: ['area-riservata', 'socio-membro'] } },
   realm_access: { roles: ['reader'] },
   organization: { north: { id: 'org-1' }, south: { id: 'org-2' } },
 };
@@ -29,6 +30,19 @@ test('public routes do not require a principal', () => {
 test('required global role must be present', () => {
   assert.equal(check(multiOrg, { requiredRoles: ['reader'] })(), true);
   assert.throws(check(multiOrg, { requiredRoles: ['admin'] }), ForbiddenException);
+});
+test('required client role must be present in polo-api resource_access', () => {
+  assert.equal(check(multiOrg, { requiredClientRoles: ['area-riservata'] })(), true);
+  assert.throws(check(multiOrg, { requiredClientRoles: ['amministratore'] }), ForbiddenException);
+  assert.throws(check({ ...multiOrg, resource_access: { other: { roles: ['area-riservata'] } } }, { requiredClientRoles: ['area-riservata'] }), ForbiddenException);
+});
+test('unknown, malformed and incompatible role claims fail closed', () => {
+  for (const resource_access of [undefined, null, [], { 'polo-api': { roles: 'area-riservata' } }, { 'polo-api': { roles: ['unknown'] } }]) {
+    assert.throws(check({ ...multiOrg, resource_access }, { requiredClientRoles: ['area-riservata'] }), ForbiddenException);
+  }
+});
+test('an authenticated principal without required permission is denied', () => {
+  assert.throws(check({ sub: 'user-2' }, { requiredClientRoles: ['area-riservata'] }), ForbiddenException);
 });
 test('an organization must be selected and belong to the user', () => {
   const metadata = { organizationRequired: true };

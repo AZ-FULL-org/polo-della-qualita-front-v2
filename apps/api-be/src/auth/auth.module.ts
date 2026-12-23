@@ -4,6 +4,7 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 
 export const Public = () => SetMetadata("public", true);
 export const RequireRoles = (...roles: string[]) => SetMetadata("requiredRoles", roles);
+export const RequireClientRoles = (...roles: string[]) => SetMetadata("requiredClientRoles", roles);
 export const RequireOrganization = () => SetMetadata("organizationRequired", true);
 
 @Injectable()
@@ -15,9 +16,14 @@ export class AuthorizationGuard implements CanActivate {
     const principal = request.principal;
     if (!principal?.sub) throw new UnauthorizedException();
     const required = this.reflector.getAllAndOverride<string[]>("requiredRoles", [context.getHandler(), context.getClass()]) ?? [];
-    const access = principal.realm_access as { roles?: unknown } | undefined;
-    const roles = Array.isArray(access?.roles) ? access.roles : [];
+    const access = principal.resource_access as Record<string, { roles?: unknown }> | undefined;
+    const clientRoles = Array.isArray(access?.[process.env.KEYCLOAK_CLIENT_ID ?? "polo-api"]?.roles)
+      ? access?.[process.env.KEYCLOAK_CLIENT_ID ?? "polo-api"]?.roles as unknown[] : [];
+    const realmAccess = principal.realm_access as { roles?: unknown } | undefined;
+    const roles = Array.isArray(realmAccess?.roles) ? realmAccess.roles : [];
     if (!required.every(role => roles.includes(role))) throw new ForbiddenException();
+    const requiredClient = this.reflector.getAllAndOverride<string[]>("requiredClientRoles", [context.getHandler(), context.getClass()]) ?? [];
+    if (!requiredClient.every(role => clientRoles.includes(role))) throw new ForbiddenException();
     if (this.reflector.getAllAndOverride<boolean>("organizationRequired", [context.getHandler(), context.getClass()])) {
       const id = request.headers["x-organization-id"];
       const claim = principal.organization;
@@ -104,9 +110,11 @@ class AuthController {
         if (value && typeof value === "object" && !Array.isArray(value) && typeof value.id === "string" && value.id) organizations.push({ id: value.id, alias });
       }
     }
-    const realmAccess = payload.realm_access as { roles?: unknown } | undefined;
-    const roles = realmAccess && typeof realmAccess === "object" && !Array.isArray(realmAccess) && Array.isArray(realmAccess.roles) ? realmAccess.roles.filter((role: unknown): role is string => typeof role === "string") : [];
-    return { subject: payload.sub, organizations, globalRoles: roles };
+    const access = payload.resource_access as Record<string, { roles?: unknown }> | undefined;
+    const roles = Array.isArray(access?.[process.env.KEYCLOAK_CLIENT_ID ?? "polo-api"]?.roles)
+      ? (access?.[process.env.KEYCLOAK_CLIENT_ID ?? "polo-api"]?.roles as unknown[]).filter((role): role is string => typeof role === "string") : [];
+    const groups = Array.isArray(payload.groups) ? payload.groups.filter((group): group is string => typeof group === "string") : [];
+    return { subject: payload.sub, displayName: typeof payload.name === "string" ? payload.name : null, email: typeof payload.email === "string" ? payload.email : null, organizations, groups, roles, permissions: roles };
   }
   @Get("me") me(@Req() request: { principal?: JWTPayload }) { return this.principal(request); }
   @RequireOrganization()

@@ -62,7 +62,11 @@ export async function authConfig(): Promise<NextAuthConfig> {
     })],
     session: { strategy: "jwt" },
     callbacks: {
-      async jwt({ token, account }) {
+      async jwt({ token, account, profile }) {
+        if (profile) {
+          token.name = typeof profile.name === "string" ? profile.name : token.name;
+          token.email = typeof profile.email === "string" ? profile.email : token.email;
+        }
         if (account) {
           token.accessToken = account.access_token;
           token.refreshToken = account.refresh_token;
