@@ -120,10 +120,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: application
-          fetch-depth: 1
-      - uses: mikefarah/yq@v4
-        with:
-          cmd: yq --version
+          fetch-depth: 0
       - name: Update published images and validate manifests
         env:
           UPDATE_WEB: ${{ needs.changes.outputs.web }}
@@ -135,6 +132,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          command -v yq >/dev/null || { echo 'yq is unavailable on runner' >&2; exit 1; }
+          command -v kustomize >/dev/null || { echo 'kustomize is unavailable on runner' >&2; exit 1; }
+          git -C application cat-file -e "${APP_SHA}^{commit}" || { echo "Candidate commit $APP_SHA is unavailable in application history" >&2; exit 1; }
           update_image() {
             local file="$1" deployment="$2" container="$3" repository="$4"
             yq -e ".kind == \"Deployment\" and .metadata.name == \"$deployment\" and ([.spec.template.spec.containers[] | select(.name == \"$container\")] | length == 1)" "$file" >/dev/null
@@ -142,25 +142,41 @@ jobs:
             old=$(yq -r ".spec.template.spec.containers[] | select(.name == \"$container\") | .image" "$file")
             [[ "$old" == "$repository:"* ]] || { echo "Unexpected image in $file: $old" >&2; exit 1; }
             local oldtag="${old##*:}"
-            if [[ "$oldtag" =~ ^[0-9a-f]{40}$ ]] && [[ "$oldtag" > "$IMAGE_TAG" ]]; then
-              echo "Refusing stale promotion $IMAGE_TAG; manifest already has newer $oldtag" >&2; exit 1
+            if [[ "$oldtag" == "$APP_SHA" ]]; then return 0; fi
+            git -C application cat-file -e "${oldtag}^{commit}" 2>/dev/null || { echo "Deployed commit $oldtag is unavailable in application history" >&2; exit 1; }
+            if git -C application merge-base --is-ancestor "$oldtag" "$APP_SHA"; then
+              :
+            elif git -C application merge-base --is-ancestor "$APP_SHA" "$oldtag"; then
+              echo "Refusing previous candidate $APP_SHA; deployed commit is descendant $oldtag" >&2; exit 1
+            else
+              echo "Refusing promotion: deployed $oldtag and candidate $APP_SHA have divergent histories" >&2; exit 1
             fi
             yq -i "(.spec.template.spec.containers[] | select(.name == \"$container\") | .image) = \"$repository:$IMAGE_TAG\"" "$file"
           }
+          before=$(mktemp -d)
+          cp -a apps/polo-della-qualita/frontend "$before/frontend"
           [[ "$UPDATE_WEB" != true ]] || update_image apps/polo-della-qualita/frontend/deployment.yaml polo-sito-frontend frontend ghcr.io/az-full-org/polo-della-qualita-front-v2
           [[ "$UPDATE_API" != true ]] || update_image apps/polo-della-qualita/frontend/api-deployment.yaml polo-api-be api-be ghcr.io/az-full-org/polo-della-qualita-api-be
           kustomize build apps/polo-della-qualita/frontend >/tmp/rendered.yaml
           git diff --check
-          changed=$(git diff --name-only | sort)
-          expected=""
-          [[ "$UPDATE_WEB" != true ]] || expected+=$'apps/polo-della-qualita/frontend/deployment.yaml\n'
-          [[ "$UPDATE_API" != true ]] || expected+=$'apps/polo-della-qualita/frontend/api-deployment.yaml\n'
-          [[ "$changed" == "$(printf '%s' "$expected" | sed '/^$/d' | sort)" ]] || { git diff; echo 'Unexpected GitOps diff' >&2; exit 1; }
-          git diff --unified=0 | grep -E '^[+-].*image:' | grep -v '^---\|^+++' | while IFS= read -r line; do [[ "$line" == *"ghcr.io/az-full-org/polo-della-qualita-front-v2:$IMAGE_TAG"* || "$line" == *"ghcr.io/az-full-org/polo-della-qualita-api-be:$IMAGE_TAG"* ]] || exit 1; done
-          if [[ -z "$changed" ]]; then exit 0; fi
+          changed=$(git status --porcelain --untracked-files=all | awk '{print $2}' | sort)
+          allowed=$'apps/polo-della-qualita/frontend/api-deployment.yaml\napps/polo-della-qualita/frontend/deployment.yaml'
+          while IFS= read -r path; do [[ -z "$path" || "$allowed" == *"$path"* ]] || { echo "Unexpected changed path: $path" >&2; exit 1; }; done <<< "$changed"
+          for pair in 'deployment.yaml:polo-sito-frontend:frontend:ghcr.io/az-full-org/polo-della-qualita-front-v2' 'api-deployment.yaml:polo-api-be:api-be:ghcr.io/az-full-org/polo-della-qualita-api-be'; do
+            IFS=: read -r file deployment container repository <<< "$pair"
+            current="apps/polo-della-qualita/frontend/$file"
+            original="$before/frontend/$file"
+            if [[ "$file" == deployment.yaml && "$UPDATE_WEB" != true || "$file" == api-deployment.yaml && "$UPDATE_API" != true ]]; then
+              cmp -s "$current" "$original" || { echo "Unauthorized edit in $current" >&2; exit 1; }
+              continue
+            fi
+            yq -e ".kind == \"Deployment\" and .metadata.name == \"$deployment\" and ([.spec.template.spec.containers[] | select(.name == \"$container\")] | length == 1)" "$current" >/dev/null
+            yq -i "(.spec.template.spec.containers[] | select(.name == \"$container\") | .image) = \"$repository:$IMAGE_TAG\"" "$original"
+            cmp -s "$current" "$original" || { echo "Unexpected semantic diff in $current" >&2; exit 1; }
+          done
+          if [[ -z "$changed" ]]; then echo 'No GitOps changes required'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add $changed
+          git add -- apps/polo-della-qualita/frontend/deployment.yaml apps/polo-della-qualita/frontend/api-deployment.yaml
           git commit -m "Promote application ${APP_SHA} (run ${RUN_ID}.${RUN_ATTEMPT})"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git push origin HEAD:main || { echo 'GitOps push failed (concurrent update or branch protection); refusing to rebase an already validated promotion' >&2; exit 1; }
