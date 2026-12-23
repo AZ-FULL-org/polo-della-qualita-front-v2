@@ -23,42 +23,61 @@ concurrency:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
-      web: ${{ (github.event_name == 'workflow_dispatch' && (inputs.promote == 'both' || inputs.promote == 'web')) || steps.filter.outputs.web == 'true' }}
-      api_be: ${{ (github.event_name == 'workflow_dispatch' && (inputs.promote == 'both' || inputs.promote == 'api-be')) || steps.filter.outputs.api-be == 'true' }}
+      web: ${{ steps.detect.outputs.web }}
+      api_be: ${{ steps.detect.outputs.api_be }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: dorny/paths-filter@v4.0.3
-        id: filter
+      - uses: actions/create-github-app-token@v3.5.0
+        id: read-token
         if: github.event_name == 'push'
         with:
-          filters: |
-            web:
-              - 'apps/web/**'
-              - 'packages/**'
-              - 'pnpm-workspace.yaml'
-              - 'pnpm-lock.yaml'
-              - 'turbo.json'
-              - '/*.json'
-              - '/*.yaml'
-              - '/*.yml'
-              - '/.npmrc'
-              - '/.dockerignore'
-              - 'apps/api-be/package.json'
-            api-be:
-              - 'apps/api-be/**'
-              - 'packages/**'
-              - 'pnpm-workspace.yaml'
-              - 'pnpm-lock.yaml'
-              - 'turbo.json'
-              - '/*.json'
-              - '/*.yaml'
-              - '/*.yml'
-              - '/.npmrc'
-              - '/.dockerignore'
-              - 'apps/web/package.json'
+          client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: AZ-FULL-org
+          repositories: polo-infra
+          permission-contents: read
+      - uses: actions/checkout@v7.0.1
+        if: github.event_name == 'push'
+        with:
+          repository: AZ-FULL-org/polo-infra
+          ref: main
+          token: ${{ steps.read-token.outputs.token }}
+          path: infra-baseline
+          persist-credentials: false
+      - name: Install pinned yq
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64 -o "$RUNNER_TEMP/yq"
+          chmod +x "$RUNNER_TEMP/yq"
+          "$RUNNER_TEMP/yq" --version | grep -Fx 'yq (https://github.com/mikefarah/yq/) version v4.44.3'
+      - name: Detect changes since promoted images
+        id: detect
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MANUAL_SELECTION: ${{ inputs.promote }}
+          CANDIDATE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == push ]]; then
+            manifest_dir=infra-baseline/apps/polo-della-qualita/frontend
+            read_image() {
+              local file="$1" deployment="$2" container="$3"
+              "$RUNNER_TEMP/yq" -e ".kind == \"Deployment\" and .metadata.name == \"$deployment\" and ([.spec.template.spec.containers[] | select(.name == \"$container\")] | length == 1)" "$file" >/dev/null
+              "$RUNNER_TEMP/yq" -r ".spec.template.spec.containers[] | select(.name == \"$container\") | .image" "$file"
+            }
+            export WEB_IMAGE API_IMAGE
+            WEB_IMAGE=$(read_image "$manifest_dir/deployment.yaml" polo-sito-frontend frontend)
+            API_IMAGE=$(read_image "$manifest_dir/api-deployment.yaml" polo-api-be api-be)
+          fi
+          node .github/scripts/detect-promoted-changes.cjs
 
   publish:
     needs: changes
@@ -102,6 +121,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/create-github-app-token@v3.5.0
         id: gitops-token
@@ -123,11 +143,25 @@ jobs:
           path: application
           fetch-depth: 0
           persist-credentials: false
+      - name: Install pinned yq
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64 -o "$RUNNER_TEMP/yq"
+          chmod +x "$RUNNER_TEMP/yq"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/yq" --version
+      - name: Authenticate to GHCR for image verification
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Update published images and validate manifests
         working-directory: infra
         env:
           UPDATE_WEB: ${{ needs.changes.outputs.web }}
-          UPDATE_API: ${{ needs.changes.outputs.api-be }}
+          UPDATE_API: ${{ needs.changes.outputs.api_be }}
           IMAGE_TAG: ${{ github.sha }}
           APP_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
@@ -135,8 +169,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "Change outputs: web=${UPDATE_WEB} api_be=${UPDATE_API}"
+          echo "Promotion inputs: UPDATE_WEB=${UPDATE_WEB} UPDATE_API=${UPDATE_API} IMAGE_TAG=${IMAGE_TAG}"
+          [[ "$UPDATE_WEB" == true || "$UPDATE_WEB" == false ]] || { echo "Invalid UPDATE_WEB: $UPDATE_WEB" >&2; exit 1; }
+          [[ "$UPDATE_API" == true || "$UPDATE_API" == false ]] || { echo "Invalid UPDATE_API: $UPDATE_API" >&2; exit 1; }
+          [[ "$UPDATE_WEB" == true || "$UPDATE_API" == true ]] || { echo 'No image selected for promotion' >&2; exit 1; }
           command -v yq >/dev/null || { echo 'yq is unavailable on runner' >&2; exit 1; }
+          yq --version | grep -Fx 'yq (https://github.com/mikefarah/yq/) version v4.44.3' || { echo 'Expected mikefarah yq v4.44.3' >&2; exit 1; }
           command -v kustomize >/dev/null || { echo 'kustomize is unavailable on runner' >&2; exit 1; }
+          [[ "$IMAGE_TAG" == "$APP_SHA" ]] || { echo 'IMAGE_TAG must equal APP_SHA' >&2; exit 1; }
+          if [[ "$UPDATE_WEB" == true ]]; then docker buildx imagetools inspect "ghcr.io/az-full-org/polo-della-qualita-front-v2:$IMAGE_TAG" >/dev/null; fi
+          if [[ "$UPDATE_API" == true ]]; then docker buildx imagetools inspect "ghcr.io/az-full-org/polo-della-qualita-api-be:$IMAGE_TAG" >/dev/null; fi
           git -C "$GITHUB_WORKSPACE/application" cat-file -e "${APP_SHA}^{commit}" || { echo "Candidate commit $APP_SHA is unavailable in application history" >&2; exit 1; }
           update_image() {
             local file="$1" deployment="$2" container="$3" repository="$4"
@@ -163,8 +206,9 @@ jobs:
           kustomize build apps/polo-della-qualita/frontend >/tmp/rendered.yaml
           git diff --check
           changed=$(git status --porcelain --untracked-files=all | awk '{print $2}' | sort)
-          allowed=$'apps/polo-della-qualita/frontend/api-deployment.yaml\napps/polo-della-qualita/frontend/deployment.yaml'
-          while IFS= read -r path; do [[ -z "$path" || "$allowed" == *"$path"* ]] || { echo "Unexpected changed path: $path" >&2; exit 1; }; done <<< "$changed"
+          allowed_web='apps/polo-della-qualita/frontend/deployment.yaml'
+          allowed_api='apps/polo-della-qualita/frontend/api-deployment.yaml'
+          while IFS= read -r path; do [[ -z "$path" || "$path" == "$allowed_web" || "$path" == "$allowed_api" ]] || { echo "Unexpected changed path: $path" >&2; exit 1; }; done <<< "$changed"
           for pair in 'deployment.yaml:polo-sito-frontend:frontend:ghcr.io/az-full-org/polo-della-qualita-front-v2' 'api-deployment.yaml:polo-api-be:api-be:ghcr.io/az-full-org/polo-della-qualita-api-be'; do
             IFS=: read -r file deployment container repository <<< "$pair"
             current="apps/polo-della-qualita/frontend/$file"
@@ -177,6 +221,8 @@ jobs:
             yq -i "(.spec.template.spec.containers[] | select(.name == \"$container\") | .image) = \"$repository:$IMAGE_TAG\"" "$original"
             cmp -s "$current" "$original" || { echo "Unexpected semantic diff in $current" >&2; exit 1; }
           done
+          if [[ "$UPDATE_WEB" == true ]]; then yq -e ".spec.template.spec.containers[] | select(.name == \"frontend\" and .image == \"ghcr.io/az-full-org/polo-della-qualita-front-v2:${IMAGE_TAG}\")" apps/polo-della-qualita/frontend/deployment.yaml >/dev/null; fi
+          if [[ "$UPDATE_API" == true ]]; then yq -e ".spec.template.spec.containers[] | select(.name == \"api-be\" and .image == \"ghcr.io/az-full-org/polo-della-qualita-api-be:${IMAGE_TAG}\")" apps/polo-della-qualita/frontend/api-deployment.yaml >/dev/null; fi
           if [[ -z "$changed" ]]; then echo 'No GitOps changes required'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
