@@ -17,7 +17,7 @@ export default async function PrivateAreaLayout({ children }: Readonly<{ childre
   try {
     response = await fetch(new URL("/api-be/auth/me", process.env.API_BE_INTERNAL_URL), { headers: { Authorization: `Bearer ${bearer}` }, cache: "no-store", signal: AbortSignal.timeout(8000) });
   } catch { response = new Response(null, { status: 503 }); }
-  if (response.status === 401) { if (authEnabled()) redirect("/login?callbackUrl=%2Farea-riservata"); return <main className="access-unavailable"><h1>Sessione scaduta</h1><p>Accedi di nuovo per continuare.</p></main>; }
+  if (response.status === 401) return <main className="access-unavailable"><h1>Accesso non disponibile</h1><p>Non è stato possibile verificare la sessione con il servizio di autorizzazione.</p></main>;
   if (response.status === 403) return <main className="access-unavailable"><h1>Accesso non autorizzato</h1><p>Il tuo account non è abilitato all’area riservata.</p></main>;
   if (!response.ok) return <main className="access-unavailable"><h1>Accesso non disponibile</h1><p>Non è stato possibile verificare le autorizzazioni.</p></main>;
   let context: unknown;

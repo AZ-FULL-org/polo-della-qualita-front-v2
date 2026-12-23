@@ -68,6 +68,7 @@ export async function authConfig(): Promise<NextAuthConfig> {
           token.email = typeof profile.email === "string" ? profile.email : token.email;
         }
         if (account) {
+          token.idToken = account.id_token;
           token.accessToken = account.access_token;
           token.refreshToken = account.refresh_token;
           token.accessExpiresAt = account.expires_at;

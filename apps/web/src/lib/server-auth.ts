@@ -9,7 +9,7 @@ const { auth } = NextAuth(async () => {
     callbacks: {
       ...config.callbacks,
       session({ session, token }) {
-        return { ...session, bearer: token.accessToken };
+        return { ...session, bearer: token.accessToken, idToken: token.idToken };
       },
     },
   };
