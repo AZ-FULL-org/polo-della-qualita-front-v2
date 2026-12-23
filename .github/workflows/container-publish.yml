@@ -137,7 +137,7 @@ jobs:
           set -euo pipefail
           command -v yq >/dev/null || { echo 'yq is unavailable on runner' >&2; exit 1; }
           command -v kustomize >/dev/null || { echo 'kustomize is unavailable on runner' >&2; exit 1; }
-          git -C application cat-file -e "${APP_SHA}^{commit}" || { echo "Candidate commit $APP_SHA is unavailable in application history" >&2; exit 1; }
+          git -C "$GITHUB_WORKSPACE/application" cat-file -e "${APP_SHA}^{commit}" || { echo "Candidate commit $APP_SHA is unavailable in application history" >&2; exit 1; }
           update_image() {
             local file="$1" deployment="$2" container="$3" repository="$4"
             yq -e ".kind == \"Deployment\" and .metadata.name == \"$deployment\" and ([.spec.template.spec.containers[] | select(.name == \"$container\")] | length == 1)" "$file" >/dev/null
@@ -146,10 +146,10 @@ jobs:
             [[ "$old" == "$repository:"* ]] || { echo "Unexpected image in $file: $old" >&2; exit 1; }
             local oldtag="${old##*:}"
             if [[ "$oldtag" == "$APP_SHA" ]]; then return 0; fi
-            git -C application cat-file -e "${oldtag}^{commit}" 2>/dev/null || { echo "Deployed commit $oldtag is unavailable in application history" >&2; exit 1; }
-            if git -C application merge-base --is-ancestor "$oldtag" "$APP_SHA"; then
+            git -C "$GITHUB_WORKSPACE/application" cat-file -e "${oldtag}^{commit}" 2>/dev/null || { echo "Deployed commit $oldtag is unavailable in application history" >&2; exit 1; }
+            if git -C "$GITHUB_WORKSPACE/application" merge-base --is-ancestor "$oldtag" "$APP_SHA"; then
               :
-            elif git -C application merge-base --is-ancestor "$APP_SHA" "$oldtag"; then
+            elif git -C "$GITHUB_WORKSPACE/application" merge-base --is-ancestor "$APP_SHA" "$oldtag"; then
               echo "Refusing previous candidate $APP_SHA; deployed commit is descendant $oldtag" >&2; exit 1
             else
               echo "Refusing promotion: deployed $oldtag and candidate $APP_SHA have divergent histories" >&2; exit 1
