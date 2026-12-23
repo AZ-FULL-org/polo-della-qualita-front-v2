@@ -4,7 +4,7 @@ import { useState } from "react";
 
 type Diagnostic = {
   session: "authenticated" | "absent";
-  backend: { status: number; body: { subject: string | null; organizations: unknown[]; globalRoles: unknown[] } | null } | null;
+  backend: { status: number; body: { subject: string | null; groups: string[]; clientRoles: string[]; permissions: string[] } | null } | null;
   jwtValid: boolean;
   subject: string | null;
   responseTimeMs: number | null;
@@ -46,6 +46,9 @@ export function Check() {
       <p>HTTP NestJS: <strong>{result.backend?.status ?? "nessuna risposta"}</strong></p>
       <p>Validazione JWT: <strong>{result.jwtValid ? "valido" : "non valida"}</strong></p>
       <p>Subject: <strong>{result.subject ?? "non disponibile"}</strong></p>
+      <p>Groups: <strong>{result.backend?.body?.groups.join(", ") || "nessuno"}</strong></p>
+      <p>Client roles: <strong>{result.backend?.body?.clientRoles.join(", ") || "nessuno"}</strong></p>
+      <p>Permissions: <strong>{result.backend?.body?.permissions.join(", ") || "nessuno"}</strong></p>
       <p>Tempo backend: <strong>{result.responseTimeMs === null ? "non disponibile" : `${result.responseTimeMs} ms`}</strong></p>
       {result.communicationError && <p>Errore di comunicazione: {result.communicationError}</p>}
       <details>

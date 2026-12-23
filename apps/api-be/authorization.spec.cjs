@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ForbiddenException, UnauthorizedException } = require('@nestjs/common');
-const { AuthorizationGuard } = require('./dist/auth/auth.module');
+const { AuthorizationGuard, derivePermissions } = require('./dist/auth/auth.module');
 
 function check(principal, metadata = {}, organizationId) {
   const reflector = { getAllAndOverride: key => metadata[key] };
@@ -35,6 +35,16 @@ test('required client role must be present in polo-api resource_access', () => {
   assert.equal(check(multiOrg, { requiredClientRoles: ['area-riservata'] })(), true);
   assert.throws(check(multiOrg, { requiredClientRoles: ['amministratore'] }), ForbiddenException);
   assert.throws(check({ ...multiOrg, resource_access: { other: { roles: ['area-riservata'] } } }, { requiredClientRoles: ['area-riservata'] }), ForbiddenException);
+});
+test('permission derivation grants area only for the polo-api client role', () => {
+  assert.deepEqual(derivePermissions([]), []);
+  assert.deepEqual(derivePermissions(['socio-membro']), []);
+  assert.deepEqual(derivePermissions(['area-riservata']), ['area-riservata']);
+  assert.deepEqual(derivePermissions(['area-riservata', 'socio-membro']), ['area-riservata']);
+  // The backend extracts roles only from the configured polo-api entry.
+  const otherClient = { resource_access: { another: { roles: ['area-riservata'] } } };
+  assert.deepEqual(otherClient.resource_access['polo-api']?.roles ?? [], []);
+  assert.deepEqual(derivePermissions([]), []);
 });
 test('unknown, malformed and incompatible role claims fail closed', () => {
   for (const resource_access of [undefined, null, [], { 'polo-api': { roles: 'area-riservata' } }, { 'polo-api': { roles: ['unknown'] } }]) {

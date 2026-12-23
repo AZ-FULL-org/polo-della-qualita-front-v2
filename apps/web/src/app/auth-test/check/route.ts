@@ -35,13 +35,13 @@ const check = auth(async request => {
     if (result.headers.get("content-type")?.includes("application/json")) {
       try { body = await result.json(); } catch { body = null; }
     }
-    const safeBody = body && typeof body === "object" && !Array.isArray(body)
-      ? {
-          subject: typeof (body as Record<string, unknown>).subject === "string" ? (body as Record<string, unknown>).subject : null,
-          organizations: Array.isArray((body as Record<string, unknown>).organizations) ? (body as Record<string, unknown>).organizations : [],
-          globalRoles: Array.isArray((body as Record<string, unknown>).globalRoles) ? (body as Record<string, unknown>).globalRoles : [],
-        }
-      : null;
+    const record = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : null;
+    const safeBody = record ? {
+      subject: typeof record.subject === "string" ? record.subject : null,
+      groups: Array.isArray(record.groups) ? record.groups.filter((item): item is string => typeof item === "string") : [],
+      clientRoles: Array.isArray(record.clientRoles) ? record.clientRoles.filter((item): item is string => typeof item === "string") : [],
+      permissions: Array.isArray(record.permissions) ? record.permissions.filter((item): item is string => typeof item === "string") : [],
+    } : null;
     const subject = safeBody?.subject ?? null;
     return Response.json({
       session: "authenticated",

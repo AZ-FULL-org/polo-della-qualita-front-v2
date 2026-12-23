@@ -6,6 +6,9 @@ export const Public = () => SetMetadata("public", true);
 export const RequireRoles = (...roles: string[]) => SetMetadata("requiredRoles", roles);
 export const RequireClientRoles = (...roles: string[]) => SetMetadata("requiredClientRoles", roles);
 export const RequireOrganization = () => SetMetadata("organizationRequired", true);
+export function derivePermissions(clientRoles: string[]): string[] {
+  return clientRoles.includes("area-riservata") ? ["area-riservata"] : [];
+}
 
 @Injectable()
 export class AuthorizationGuard implements CanActivate {
@@ -100,7 +103,6 @@ export class AuthenticationGuard implements CanActivate {
 @Controller("auth")
 class AuthController {
   private principal(request: { principal?: JWTPayload }) {
-    if (process.env.AUTH_DIAGNOSTICS_ENABLED !== "true") throw new NotFoundException();
     const payload = request.principal;
     if (!payload?.sub) throw new UnauthorizedException();
     const claim = payload.organization;
@@ -111,14 +113,15 @@ class AuthController {
       }
     }
     const access = payload.resource_access as Record<string, { roles?: unknown }> | undefined;
-    const roles = Array.isArray(access?.[process.env.KEYCLOAK_CLIENT_ID ?? "polo-api"]?.roles)
-      ? (access?.[process.env.KEYCLOAK_CLIENT_ID ?? "polo-api"]?.roles as unknown[]).filter((role): role is string => typeof role === "string") : [];
+    const roles = Array.isArray(access?.[process.env.KEYCLOAK_AUDIENCE ?? "polo-api"]?.roles)
+      ? (access?.[process.env.KEYCLOAK_AUDIENCE ?? "polo-api"]?.roles as unknown[]).filter((role): role is string => typeof role === "string") : [];
     const groups = Array.isArray(payload.groups) ? payload.groups.filter((group): group is string => typeof group === "string") : [];
-    return { subject: payload.sub, displayName: typeof payload.name === "string" ? payload.name : null, email: typeof payload.email === "string" ? payload.email : null, organizations, groups, roles, permissions: roles };
+    return { subject: payload.sub, displayName: typeof payload.name === "string" ? payload.name : null, email: typeof payload.email === "string" ? payload.email : null, organizations, groups, clientRoles: roles, roles, permissions: derivePermissions(roles) };
   }
   @Get("me") me(@Req() request: { principal?: JWTPayload }) { return this.principal(request); }
   @RequireOrganization()
   @Get("organization-context") organization(@Req() request: { principal?: JWTPayload }, @Headers("x-organization-id") organizationId?: string) {
+    if (process.env.AUTH_DIAGNOSTICS_ENABLED !== "true") throw new NotFoundException();
     const principal = this.principal(request);
     if (!organizationId) throw new ForbiddenException();
     const organization = principal.organizations.find(item => item.id === organizationId);
