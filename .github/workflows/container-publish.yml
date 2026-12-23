@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      promote:
+        description: Immagini da ricostruire e promuovere
+        type: choice
+        options: [both, web, api-be]
+        default: both
+        required: true
 
 permissions:
   contents: read
@@ -17,8 +24,8 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
-      api_be: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api-be == 'true' }}
+      web: ${{ (github.event_name == 'workflow_dispatch' && (inputs.promote == 'both' || inputs.promote == 'web')) || steps.filter.outputs.web == 'true' }}
+      api_be: ${{ (github.event_name == 'workflow_dispatch' && (inputs.promote == 'both' || inputs.promote == 'api-be')) || steps.filter.outputs.api-be == 'true' }}
     steps:
       - uses: actions/checkout@v4
         with:
